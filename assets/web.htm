@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THPrinter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#0FC6C2',
+                        success: '#00B42A',
+                        warning: '#FF7D00',
+                        danger: '#F53F3F',
+                        neutral: {
+                            100: '#F5F7FA',
+                            200: '#E5E6EB',
+                            300: '#C9CDD4',
+                            400: '#86909C',
+                            500: '#4E5969',
+                            600: '#272E3B',
+                            700: '#1D2129',
+                        },
+                        dark: '#1D2129',
+                        'dark-2': '#4E5969',
+                        'light-1': '#F2F3F5',
+                        'light-2': '#E5E6EB',
+                        'light-3': '#C9CDD4',
+                    },
+                    fontFamily: {
+                        mono: ['Consolas', 'monospace'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .text-shadow {
+                text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            }
+            .transition-bg {
+                transition: background-color 0.3s ease;
+            }
+            .transition-all-300 {
+                transition: all 0.3s ease;
+            }
+            .editor-container {
+                @apply relative rounded-lg shadow-md overflow-hidden border border-gray-200 bg-white;
+            }
+            .nav-item {
+                @apply px-4 py-2 rounded-lg transition-bg cursor-pointer text-dark hover:bg-primary/20;
+            }
+            .nav-item.active {
+                @apply bg-primary text-white shadow-sm;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <!-- 顶部导航 -->
+    <header class="bg-white shadow-sm sticky top-0 z-10">
+        <div class="container mx-auto px-4 py-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-print text-primary text-2xl"></i>
+                    <h1 class="text-xl font-bold text-dark">THPrinter</h1>
+                </div>
+                <nav>
+                    <ul class="flex space-x-1">
+                        <li><a class="nav-item active" href="#text">文本</a></li>
+                        <li><a class="nav-item" href="#image">图像</a></li>
+                        <li><a class="nav-item" href="#pdf">PDF打印</a></li>
+                        <li><a class="nav-item" href="#settings">设置</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主内容区 -->
+    <main class="container mx-auto px-4 py-8 max-w-4xl">
+        <div id="text" class="page active bg-white rounded-xl shadow-lg p-6 transition-all-300">
+            <div class="mb-6">
+                <h2 class="text-[clamp(1.25rem,2vw,1.75rem)] font-semibold text-dark mb-2">文本打印</h2>
+                <p class="text-gray-500 text-sm">输入要打印的文本内容</p>
+            </div>
+            
+            <div class="editor-container mb-6">
+                <textarea class="text-editor w-full font-mono p-4 focus:outline-none focus:ring-2 focus:ring-primary/50" id="text-editor" placeholder="请输入内容..."></textarea>
+            </div>
+            
+            <div class="flex justify-between items-center">
+                <button onclick="submitTextContent()" class="bg-primary hover:bg-primary/90 text-white px-6 py-2 rounded-lg shadow transition-all duration-300 transform hover:scale-105 flex items-center">
+                    <i class="fa-solid fa-paper-plane mr-2"></i> 提交内容
+                </button>
+                <div id="text-status" class="text-sm px-3 py-2 rounded"></div>
+                <label>选择最大字符：</label>
+                <select id="font-maxsize">
+                    <option value="" disabled selected>3</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="6">6</option>
+                    <option value="7">7</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="image" class="page bg-white rounded-xl shadow-lg p-6 transition-all-300 hidden">
+            <main class="flex-grow container mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 左侧控制面板 -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-xl shadow-soft p-6 transition-all duration-300 hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa-solid fa-sliders text-primary mr-2"></i>控制面板
+                    </h2>
+                    
+                    <!-- 图片上传 -->
+                    <div id="dropimage-upload"  class="mb-6">
+                        <label class="block text-sm font-medium text-neutral-600 mb-2">选择图片</label>
+                        <div class="relative">
+                            <div class="flex items-center justify-center w-full">
+                                <label for="file-upload" class="flex flex-col items-center justify-center w-full h-40 border-2 border-neutral-200 border-dashed rounded-lg cursor-pointer bg-neutral-100 hover:bg-neutral-50 transition-colors duration-200">
+                                    <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                                        <i class="fa-solid fa-cloud-upload text-3xl text-neutral-400 mb-2"></i>
+                                        <p class="mb-2 text-sm text-neutral-500"><span class="font-semibold">点击上传图片</span> 或拖放至此处</p>
+                                        <p class="text-xs text-neutral-400">支持 PNG, JPG, WebP 格式</p>
+                                    </div>
+                                    <input id="file-upload" type="file" accept="image/*" class="hidden" />
+                                </label>
+                            </div>
+                            <div id="file-name" class="mt-2 text-sm text-neutral-500 truncate hidden"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- 转换选项 -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-neutral-600 mb-2">转换选项</label>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="flex items-center justify-between text-sm">
+                                    <span class="text-neutral-600">缩放比例</span>
+                                    <span id="scale-value" class="text-neutral-500">384</span>
+                                </label>
+                                <input type="range" id="scale" min="2" max="48" value="48" step="1" class="w-full h-2 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                            </div>
+                            
+                            <!-- 矩阵大小 -->
+                            <div>
+                                <label for="matrix-size" class="text-neutral-600">Bayer矩阵尺寸</label>
+                                <div class="flex items-center">
+                                    <input type="range" id="matrix-size" min="1" max="5" step="1" value="3" 
+                                        class="w-full h-2 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                                    <span id="matrixsize-value" class="text-neutral-600">8×8</span>
+                                </div>
+                            </div>
+
+                            <!-- 阈值 -->
+                            <div>
+                                <label class="flex items-center justify-between text-sm">
+                                    <span class="text-neutral-600">阈值</span>
+                                    <span id="threshold-value" class="text-neutral-600">128</span>
+                                </label>
+                                <input type="range" id="threshold" min="-256" max="512" value="128" class="w-full h-2 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                            </div>
+                            
+                            <!-- 权重 -->
+                            <div>
+                                <label class="flex items-center justify-between text-sm">
+                                    <span class="text-neutral-600">权重</span>
+                                    <span id="weight-value" class="text-neutral-600">1</span>
+                                </label>
+                                <input type="range" id="weight" min="0" max="2" value="1" step="0.01" class="w-full h-2 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                            </div>
+                            <!-- <div id="halftone-options" class="hidden pl-6 space-y-3">
+                                <div>
+                                    <label class="flex items-center justify-between text-sm">
+                                        <span class="text-neutral-600">网点大小</span>
+                                        <span id="dot-size-value" class="text-neutral-500">3</span>
+                                    </label>
+                                    <input type="range" id="dot-size" min="1" max="10" value="3" class="w-full h-2 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                                </div>
+                                
+                                <div>
+                                    <label class="flex items-center justify-between text-sm">
+                                        <span class="text-neutral-600">网点间距</span>
+                                        <span id="dot-spacing-value" class="text-neutral-500">5</span>
+                                    </label>
+                                    <input type="range" id="dot-spacing" min="1" max="10" value="5" class="w-full h-2 bg-neutral-200 rounded-lg appearance-none cursor-pointer accent-primary">
+                                </div>
+                            </div> -->
+                        </div>
+                    </div>
+                    
+                    <!-- 转换按钮 -->
+                    <div class="pt-4 border-t border-neutral-200">
+                        <button id="convert-btn" class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-2.5 px-4 rounded-lg transition-all duration-200 flex items-center justify-center scale-hover">
+                            <i class="fa-solid fa-magic mr-2"></i> 转换为位图
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧结果展示 -->
+            <div class="lg:col-span-2 space-y-8">
+
+                <!-- 位图预览 -->
+                <div class="bg-white rounded-xl shadow-soft p-6 transition-all duration-300 hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa-solid fa-th text-primary mr-2"></i>位图预览
+                    </h2>
+                    <div id="bitmap-container" class="w-full h-full bg-neutral-100 rounded-lg flex items-center justify-center overflow-hidden">
+                        <p class="text-neutral-400">请上传并转换图片</p>
+                        <canvas id="bitmap-canvas" class="max-w-full max-h-full object-contain hidden"></canvas>
+                    </div>
+                </div>
+                <!-- 原图预览 -->
+                <div class="bg-white rounded-xl shadow-soft p-6 transition-all duration-300 hover:shadow-lg">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fa-regular fa-image text-primary mr-2"></i>原图预览
+                    </h2>
+                    <div id="original-image-container" class="w-full h-full bg-neutral-100 rounded-lg flex items-center justify-center overflow-hidden">
+                        <p class="text-neutral-400">请上传图片</p>
+                        <img id="original-image" class="max-w-full max-h-full object-contain hidden" alt="原图预览">
+                    </div>
+                </div>
+                
+                <!-- 位图数据 -->
+                <div class="bg-white rounded-xl shadow-soft p-6 transition-all duration-300 hover:shadow-lg">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-lg font-semibold flex items-center">
+                            <i class="fa-solid fa-code text-primary mr-2"></i>位图数据
+                        </h2>
+                        <button id="print-btn" class="text-primary hover:text-primary/80 text-sm font-medium flex items-center transition-colors duration-200 scale-hover">
+                            <i class="fa-solid fa-download mr-1"></i> 打印
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <div id="data-loading" class="absolute inset-0 bg-white/80 flex items-center justify-center hidden">
+                            <div class="animate-spin rounded-full h-10 w-10 border-t-2 border-b-2 border-primary"></div>
+                        </div>
+                        <div id="no-data" class="w-full h-32 flex items-center justify-center">
+                            <p class="text-neutral-400">请上传并转换图片</p>
+                        </div>
+                        <pre id="bitmap-data" class="hidden text-xs bg-neutral-50 p-4 rounded-lg overflow-auto max-h-64 whitespace-pre-wrap"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+        </div>
+
+        <div id="pdf" class="page bg-white rounded-xl shadow-lg p-6 transition-all-300 hidden">
+            
+        </div>
+
+        <div id="settings" class="page bg-white rounded-xl shadow-lg p-6 transition-all-300 hidden">
+            <main class="flex-grow container mx-auto px-4 py-6 flex flex-col md:flex-row gap-6">
+                <!-- 侧边栏导航 -->
+                 <aside class="w-full md:w-64 shrink-0">
+                    <div class="bg-white rounded-xl shadow-sm p-4 h-full sticky top-24">
+                        <h2 class="text-lg font-semibold mb-4 text-dark">设置菜单</h2>
+                        <nav class="space-y-1">
+                            <a href="#device-status" class="flex items-center px-3 py-2.5 rounded-lg bg-primary/5 text-primary">
+                                <i class="fa fa-desktop w-5 h-5 mr-3"></i>
+                                <span>设备状态</span>
+                            </a>
+                            <a href="#wifi-settings" class="flex items-center px-3 py-2.5 rounded-lg text-dark-2 hover:bg-gray-50 transition-colors duration-200">
+                                <i class="fa fa-wifi w-5 h-5 mr-3"></i>
+                                <span>Wi-Fi 设置</span>
+                            </a>
+                            <a href="#firmware-update" class="flex items-center px-3 py-2.5 rounded-lg text-dark-2 hover:bg-gray-50 transition-colors duration-200">
+                                <i class="fa fa-download w-5 h-5 mr-3"></i>
+                                <span>固件更新</span>
+                            </a>
+                            </a>
+                        </nav>
+                    </div>
+                </aside>
+                <!-- 设置内容区 -->
+                <section class="flex-grow space-y-6">
+                    <!-- 设备状态 -->
+                    <div id="device-status" class="bg-white rounded-xl shadow-sm p-6 transition-all duration-300 hover:shadow-md">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-xl font-bold text-dark">设备状态</h2>
+                            <span class="px-3 py-1 rounded-full bg-success/10 text-success text-sm font-medium flex items-center">
+                                <button id="refresh-button" class="text-sm text-primary hover:underline flex items-center">
+                                    <i class="fa fa-refresh mr-1"></i> 刷新
+                                </button>
+                            </span>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <!-- 运行时间 -->
+                            <div class="bg-light-1 rounded-lg p-4 flex flex-col items-center justify-center text-center transition-all duration-300 hover:shadow-sm">
+                                <div class="w-14 h-14 rounded-full bg-warning/10 flex items-center justify-center mb-3">
+                                    <i class="fa fa-clock text-warning text-2xl"></i>
+                                </div>
+                                <h3 class="text-dark-2 font-medium mb-1">运行时间</h3>
+                                <p id="running-time" class="text-dark font-bold text-lg">8 小时</p>
+                                <button id="restart-button" class="mt-3 text-primary text-sm hover:underline">重启设备</button>
+                            </div>
+                            <!-- 连接状态 -->
+                            <div class="bg-light-1 rounded-lg p-4 flex flex-col items-center justify-center text-center transition-all duration-300 hover:shadow-sm">
+                                <div class="w-14 h-14 rounded-full bg-warning/10 flex items-center justify-center mb-3">
+                                    <i class="fa fa-wifi text-warning text-2xl"></i>
+                                </div>
+                                <h3 class="text-dark-2 font-medium mb-1">网络状态</h3>
+                                <p id="wifi-status" class="text-dark font-bold text-lg">未连接</p>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 配网 -->
+                    <div id="wifi-settings" class="bg-white rounded-xl shadow-sm p-6 transition-all duration-300 hover:shadow-md">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-xl font-bold text-dark">Wi-Fi 设置</h2>
+                            <div class="flex items-center">
+                                <!-- TODO wifi刷新 -->
+                                <button id="getSSID-button" class="text-sm text-primary hover:underline flex items-center">
+                                    <i class="fa fa-refresh mr-1"></i> 刷新
+                                </button>
+                            </div>
+                        </div>
+                        <!-- <div class="mb-6">
+                            <h3 class="text-lg font-semibold text-dark mb-4">已连接网络</h3>
+                            <div class="bg-light-1 rounded-lg p-4 flex items-center justify-between">
+
+                            </div>
+                        </div> -->
+                    </div>
+                    <!-- 固件更新 -->
+                     
+                    <div id="firmware-update" class="bg-white rounded-xl shadow-sm p-6 transition-all duration-300 hover:shadow-md">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-xl font-bold text-dark">设备固件更新</h2>
+                            <div class="flex items-center">
+                                <input id="firmware-button" type="file" class="text-sm text-primary hover:underline flex items-center" accept=".bin">
+                                    <!-- <i class="fa fa-upload mr-1"></i> 上传 -->
+                                </input>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="text-xl font-bold text-dark">网页更新</h2>
+                            <div class="flex items-center">
+                                <input id="website-button" type="file" class="text-sm text-primary hover:underline flex items-center" accept=".html">
+                                    <!-- <i class="fa fa-upload mr-1"></i> 上传 -->
+                                </input>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </main>
+
+    <!-- 页脚 -->
+    <footer class="bg-dark text-white py-6 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p class="mb-2">© 2025 THPrinter. 保留所有权利。</p>
+            <div class="flex justify-center space-x-4 mt-4">
+                <a href="#" class="text-gray-400 hover:text-white transition-colors duration-300">
+                    <i class="fa-brands fa-github text-xl"></i>
+                </a>
+                <a href="#" class="text-gray-400 hover:text-white transition-colors duration-300">
+                    <i class="fa-brands fa-twitter text-xl"></i>
+                </a>
+                <a href="#" class="text-gray-400 hover:text-white transition-colors duration-300">
+                    <i class="fa-brands fa-linkedin text-xl"></i>
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+
+        var fontMaxSize = 3;
+
+        // 导航栏滚动效果
+        window.addEventListener('scroll', function() {
+            const header = document.querySelector('header');
+            if (window.scrollY > 10) {
+                header.classList.add('py-2', 'shadow');
+                header.classList.remove('py-3');
+            } else {
+                header.classList.add('py-3');
+                header.classList.remove('py-2', 'shadow');
+            }
+        });
+
+        // 平滑滚动
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href');
+                const targetElement = document.querySelector(targetId);
+                
+                if (targetElement) {
+                    window.scrollTo({
+                        top: targetElement.offsetTop - 80,
+                        behavior: 'smooth'
+                    });
+                    
+                    // 高亮当前导航项
+                    document.querySelectorAll('nav a').forEach(navItem => {
+                        navItem.classList.remove('bg-primary/5', 'text-primary');
+                        navItem.classList.add('text-dark-2', 'hover:bg-gray-50');
+                    });
+                    
+                    this.classList.add('bg-primary/5', 'text-primary');
+                    this.classList.remove('text-dark-2', 'hover:bg-gray-50');
+                }
+            });
+        });
+
+
+        // 导航切换
+        const links = document.querySelectorAll('.nav-item');
+        const pages = document.querySelectorAll('.page');
+
+        links.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                // 移除所有活动状态
+                links.forEach(l => l.classList.remove('active'));
+                pages.forEach(p => {
+                    p.classList.add('hidden');
+                    p.classList.remove('active');
+                });
+                // 添加当前活动状态
+                const targetId = link.getAttribute('href').substring(1);
+                link.classList.add('active');
+                const targetPage = document.getElementById(targetId);
+                targetPage.classList.remove('hidden');
+                setTimeout(() => {
+                    targetPage.classList.add('active');
+                }, 50);
+            });
+        });
+
+        function setUTF8()
+        {
+            var ret = '';
+            ret += String.fromCharCode(0x1b);
+            ret += String.fromCharCode(0x39);
+            ret += String.fromCharCode(0x01);
+            return ret;
+        }
+        // 文本编辑器区域
+        //设置字体
+        function setTextStyle (size, invert, bold, underline)
+        {
+            var ret = '';
+            var temp = underline * 128 + bold * 8;
+            if (size == -1) {
+                temp += 1;
+            }
+            ret += String.fromCharCode(0x1b);
+            ret += String.fromCharCode(0x21);
+            ret += String.fromCharCode(temp);
+            if (size > 7) size = 7;
+            else if (size < 0) size = 0;
+            temp = size * 16 + size;
+            ret += String.fromCharCode(0x1d);
+            ret += String.fromCharCode(0x21);
+            ret += String.fromCharCode(temp);
+            return ret;
+        }
+
+        /**
+         * 解析 Markdown 文本并提取每行的格式指令
+         * @param {string} markdown - 输入的 Markdown 文本
+         * @returns {Array<Object>} 包含每行文本和格式指令的数组
+         */
+        function parseMarkdownFormat(markdown) {
+            const lines = markdown.split('\n');
+            const parsedLines = [];
+            
+            // 遍历每一行
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                const formats = [];
+                
+                // 检查是否为标题
+                const headingMatch = line.match(/^(#+)\s+(.*)$/);
+                if (headingMatch) {
+                    const level = headingMatch[1].length;
+                    formats.push({ type: 'heading', level, start:0});
+                    // 继续处理标题后面的文本
+                    processText(headingMatch[2], formats);
+                } else {
+                    // 处理普通文本行
+                    processText(line, formats);
+                }
+                
+                parsedLines.push({
+                    text: line,
+                    formats: formats
+                });
+            }
+            
+            return parsedLines;
+        }
+
+        /**
+         * 处理文本中的格式标记
+         * @param {string} text - 要处理的文本
+         * @param {Array<Object>} formats - 用于存储格式信息的数组
+         */
+        function processText(text, formats) {
+            // 检查粗斜体
+            let match;
+            const boldItalicRegex = /(\*\*\*)(.*?)\1/g;
+            while ((match = boldItalicRegex.exec(text)) !== null) {
+                formats.push({
+                    type: 'bolditalic',
+                    start: match.index,
+                    end: match.index + match[0].length
+                });
+            }
+            
+            // 检查粗体
+            const boldRegex = /(\*\*)(.*?)\1/g;
+            while ((match = boldRegex.exec(text)) !== null) {
+                formats.push({
+                    type: 'bold',
+                    start: match.index,
+                    end: match.index + match[0].length
+                });
+            }
+            
+            // 检查斜体
+            const italicRegex = /(\*)([^*\n]+)\1/g;
+            while ((match = italicRegex.exec(text)) !== null) {
+                // 确保不是粗斜体或粗体的一部分
+                if (!isInsideFormat(match.index, match.index + match[0].length, formats)) {
+                    formats.push({
+                        type: 'italic',
+                        start: match.index,
+                        end: match.index + match[0].length
+                    });
+                }
+            }
+            
+            // 检查代码
+            const codeRegex = /(`)(.*?)\1/g;
+            while ((match = codeRegex.exec(text)) !== null) {
+                formats.push({
+                    type: 'code',
+                    start: match.index,
+                    end: match.index + match[0].length
+                });
+            }
+            formats.push({
+                type: 'text',
+                start: 0,
+                end: text.length
+            });
+        }
+
+        /**
+         * 检查位置是否在现有格式范围内
+         * @param {number} start - 起始位置
+         * @param {number} end - 结束位置
+         * @param {Array<Object>} formats - 格式数组
+         * @returns {boolean} 如果在现有格式范围内返回 true，否则返回 false
+         */
+        function isInsideFormat(start, end, formats) {
+            for (const format of formats) {
+                if (start >= format.start && end <= format.end) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        const textEditor = document.getElementById('text-editor');
+        updateHeight();
+        textEditor.addEventListener('input', updateHeight);
+
+        async function submitTextContent() {
+            const status = document.getElementById("text-status");
+            //const text = textEditor.value;
+            const text = textEditor.value;
+            console.log(text);
+            //const utf8Bytes = new TextEncoder().encode(text);
+            const mdText = parseMarkdownFormat(text);
+            let result = '';
+            result += setUTF8();
+            for (let i = 0; i < mdText.length; i++) {
+                let currentPos = 0;
+                    let size = 0;
+                    let invert = false;
+                    let bold = false;
+                    let underline = false;
+                //for (const format of mdText[i].formats) {
+                    const format = mdText[i].formats[0]
+                    let contentStart = format.start;
+                    let contentEnd = format.end;
+                    //function setTextStyle (data, size, invert, bold, underline)
+                    result += mdText[i].text.substring(currentPos, format.start);
+                    if (format.type === 'bolditalic' || format.type === 'bold') bold = true;
+                    else if (format.type === 'heading') size = fontMaxSize - format.level;
+                    else if (format.type === 'code') size--;
+                    result += setTextStyle(size, invert, bold, underline);
+                    if (format.type === 'bolditalic') {
+                        contentStart += 3;
+                        contentEnd -= 3;
+                    } else if (format.type === 'bold') {
+                        contentStart += 2;
+                        contentEnd -= 2;
+                    } else if(format.type === 'italic') {
+                        contentStart += 1;
+                        contentEnd -= 1;
+                    } else if (format.type === 'code') {
+                        contentStart += 1;
+                        contentEnd -= 1;
+                    } else if (format.type === 'heading') {
+                        contentStart += format.level + 1;
+                    } 
+                    result += mdText[i].text.substring(contentStart, contentEnd);
+                    currentPos = format.end;
+                //}
+                result += '\n';
+                console.log(result);
+            }
+            const utf8Bytes = new TextEncoder().encode(result);
+            const hexDump = Array.from(utf8Bytes, byte =>
+                byte.toString(16).padStart(2, '0')
+            ).join(' ');
+            console.log(hexDump);
+            // const response = fetch('/text',{ //服务端实现
+            // method: 'POST',
+            // body: utf8Bytes, //TODO 需要改
+            // });
+            if (!utf8Bytes) {
+                status.innerHTML = "内容不能为空";
+                status.className = "text-sm px-3 py-2 rounded bg-red-50 text-red-600 border border-red-200";
+            } else {
+                status.innerHTML = "";
+                status.className = "text-sm px-3 py-2 rounded";
+                
+                // 显示加载状态
+                status.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> 提交中...';
+                status.className = "text-sm px-3 py-2 rounded bg-blue-50 text-blue-600 border border-blue-200";
+                
+
+
+                try {                
+
+                    const response = await fetch('/text',{ // 服务端实现
+                        method: 'POST',
+                        body: utf8Bytes,
+                    });
+                    
+                    // 成功状态
+                    status.innerHTML = '<i class="fa-solid fa-check-circle mr-2"></i> 内容已提交';
+                    status.className = "text-sm px-3 py-2 rounded bg-green-50 text-green-600 border border-green-200";
+                    
+                    // 3秒后清除状态
+                    setTimeout(() => {
+                        status.innerHTML = "";
+                        status.className = "text-sm px-3 py-2 rounded";
+                    }, 3000);
+                    
+                } catch (e) {
+                    // 错误状态
+                    status.innerHTML = '<i class="fa-solid fa-exclamation-circle mr-2"></i> 提交失败，请重试';
+                    status.className = "text-sm px-3 py-2 rounded bg-red-50 text-red-600 border border-red-200";
+                }
+            }
+        }
+
+        function updateHeight() {
+            textEditor.style.height = 'auto';
+            textEditor.style.height = (textEditor.scrollHeight) + 'px';
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // 获取DOM元素
+            const fileUpload = document.getElementById('file-upload');
+            const fileName = document.getElementById('file-name');
+            const originalImage = document.getElementById('original-image');
+            const originalImageContainer = document.getElementById('original-image-container');
+            const bitmapCanvas = document.getElementById('bitmap-canvas');
+            const bitmapContainer = document.getElementById('bitmap-container');
+            const bitmapData = document.getElementById('bitmap-data');
+            const noData = document.getElementById('no-data');
+            const dataLoading = document.getElementById('data-loading');
+            const convertBtn = document.getElementById('convert-btn');
+            const printBtn = document.getElementById('print-btn');
+            const scaleSlider = document.getElementById('scale');
+            const scaleValue = document.getElementById('scale-value');
+            const matrixSizeSlider = document.getElementById('matrix-size');
+            const matrixSizeValue = document.getElementById('matrixsize-value');
+            const thresholdSlider = document.getElementById('threshold');
+            const thresholdValue = document.getElementById('threshold-value');
+            const weightSlider = document.getElementById('weight');
+            const weightValue = document.getElementById('weight-value');
+            //const halftoneOptions = document.getElementById('halftone-options');
+            const refreshBtn = document.getElementById('refresh-button');
+            const runningTimeText = document.getElementById('running-time');
+            const wifiStatusText = document.getElementById('wifi-status');
+            const getSSIDBtn = document.getElementById('getSSID-button');
+            const firmwareUpload = document.getElementById('firmware-button');
+            const dropImageUpload = document.getElementById('dropimage-upload');
+            // const dotSizeSlider = document.getElementById('dot-size');
+            // const dotSizeValue = document.getElementById('dot-size-value');
+            // const dotSpacingSlider = document.getElementById('dot-spacing');
+            // const dotSpacingValue = document.getElementById('dot-spacing-value');
+            
+            // 拖动上传事件
+            dropImageUpload.addEventListener("dragenter", addImage);
+            dropImageUpload.addEventListener("dragover", addImage);
+            dropImageUpload.addEventListener("drop", addImage);
+            dropImageUpload.addEventListener("dragleave", addImage);
+
+            var scale = 1;
+            let matrix = [];
+            var matrixSize = 8;
+            var threshold = 128;
+            var weight = 1;
+            var printWidth = 384;
+            matrix = generateBayerMatrixRecursive(matrixSize);
+
+            document.getElementById('font-maxsize').addEventListener('change',function(e){
+                fontMaxSize = this.value;
+            });
+
+            scaleSlider.addEventListener('input', function() {
+                printWidth = this.value * 8;
+                scaleValue.textContent = `${printWidth}`;
+                imageFresh(false);
+            });
+
+            // 固件更新事件
+            firmwareUpload.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                if (file && !file.name.toLowerCase().endsWith('.bin')) {
+                    alert('仅支持 .bin 文件！');
+                    e.target.value = '';
+                    return;
+                }
+                readFile(file);
+            });
+            async function readFile(file) {
+                try {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const uint8Array = new Uint8Array(arrayBuffer);
+                    const response = fetch('/firmware',{
+                        method: 'POST',
+                        body: uint8Array,
+                    });
+                } catch (error) {
+                    console.error("读取失败:", error);
+                }
+            }
+
+            // 存储当前上传的图片
+            let currentImage = null;
+            
+            // 文件上传事件
+            fileUpload.addEventListener('change', addImage);
+            
+            function addImage(e)
+            {
+                event.preventDefault();
+                let file;
+                let fileArr = [];
+                if (e.type === 'drop') {
+                    file = e.dataTransfer.files[0];
+                } else {
+                    file = e.target.files[0];
+                }
+                if (!file) return;
+                
+                // 检查文件类型
+                if (!file.type.match('image.*')) {
+                    alert('请上传图片文件！');
+                    return;
+                }
+                
+                // 显示文件名
+                fileName.textContent = file.name;
+                fileName.classList.remove('hidden');
+                
+                // 读取并显示图片
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    originalImage.src = e.target.result;
+                    originalImage.classList.remove('hidden');
+                    originalImageContainer.querySelector('p').classList.add('hidden');
+                    currentImage = new Image();
+                    currentImage.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+                imageFresh(false);
+            }
+
+            matrixSizeSlider.addEventListener('input', function(){
+                matrixSizeValue.textContent = `${2 ** this.value}x${2 ** this.value}`;
+                matrix = generateBayerMatrixRecursive(2 ** this.value);
+                matrixSize = 2 ** this.value;
+                imageFresh(false);
+            });
+
+            thresholdSlider.addEventListener('input', function(){
+                thresholdValue.textContent = `${this.value}`;
+                threshold = this.value;
+                imageFresh(false);
+            });
+
+            weightSlider.addEventListener('input', function(){
+                weightValue.textContent = `${this.value}`;
+                weight = this.value;
+                imageFresh(false);
+            });
+            // dotSizeSlider.addEventListener('input', function() {
+            //     dotSizeValue.textContent = this.value;
+            // });
+            
+            // dotSpacingSlider.addEventListener('input', function() {
+            //     dotSpacingValue.textContent = this.value;
+            // });
+            
+            // 半色调选项显示/隐藏
+            // ditheringCheckbox.addEventListener('change', function() {
+            //     if (this.checked) {
+            //         halftoneOptions.classList.remove('hidden');
+            //         // 如果启用半色调，则自动启用灰度
+            //         grayscaleCheckbox.checked = true;
+            //     } else {
+            //         halftoneOptions.classList.add('hidden');
+            //     }
+            // });
+            
+            // 转换按钮点击事件
+            convertBtn.addEventListener('click', function() {
+                if (!currentImage) {
+                    alert('请先上传图片！');
+                    return;
+                }
+                
+                // 显示加载状态
+                dataLoading.classList.remove('hidden');
+                bitmapData.classList.add('hidden');
+                noData.classList.add('hidden');
+                
+                // 延迟执行以显示加载动画
+                setTimeout(function() {
+                    try {
+                        imageFresh(false);
+                        // 启用下载按钮
+                        printBtn.removeAttribute('disabled');
+                        printBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                        
+                        // 添加转换成功的动画效果
+                        bitmapContainer.classList.add('ring-2', 'ring-primary/50');
+                        setTimeout(() => {
+                            bitmapContainer.classList.remove('ring-2', 'ring-primary/50');
+                        }, 1000);
+                    } catch (error) {
+                        console.error('转换出错:', error);
+                        alert('转换过程中出现错误，请重试。');
+                    } finally {
+                        // 隐藏加载状态
+                        dataLoading.classList.add('hidden');
+                    }
+                }, 300);
+            });
+            
+            // 打印按钮点击事件
+            printBtn.addEventListener('click', function() {
+                // if (!bitmapData.textContent) {
+                //     alert('没有可打印的位图数据！');
+                //     return;
+                // }
+                    if (currentImage != null) {
+                    imageFresh(true);
+                }
+                try {
+
+                } catch (error) {
+
+                }
+            });
+            
+            // TODO 刷新按钮点击事件
+            refreshBtn.addEventListener('click', function() {
+                runningTimeText.innerHTML = "TEST";
+                updateStatus();
+            });
+            // 更新状态
+            async function updateStatus()
+            {
+                try {
+                    const response = await fetch('/status');
+                    if (!response.ok) throw new Error('response.notok');
+                    const ResponseText = await response.text();
+                    console.log(ResponseText);
+                    const JsonObject = JSON.parse(ResponseText);
+                    runningTimeText.innerHTML = JsonObject.runningTime;
+                    wifiStatusText.innerHTML = JsonObject.wifiIp;
+                } catch (e) {
+                    
+                }
+            }
+
+            function imageFresh(isOutput)
+            {
+                if (currentImage && currentImage.complete) {
+                    imageProcess(currentImage, printWidth, matrix, matrixSize, threshold, weight, isOutput, false, true);
+                }
+            }
+
+            /* 图像转换 */
+            function imageProcess(image, scale, matrix, matrixSize, threshold, weight, isOutput, isColored, isPrecisionPreview)
+            {
+                var width;
+                var height;
+                width = scale;
+                height = Math.floor(width / image.width * image.height);
+                // if (isPrecisionPreview) {
+                //     width = 384;
+                //     height = Math.floor(width / image.width * image.height);
+                // } else {
+                //     width = Math.floor(image.width * scale);
+                //     height = Math.floor(image.height * scale);
+                // }
+                
+                // 清空之前的位图数据
+                const bitmapData = [];
+                
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+
+                canvas.width = width;
+                canvas.height = height;
+
+                ctx.drawImage(image, 0, 0, width, height);
+                const imageData = ctx.getImageData(0, 0, width, height);
+                const thresholdInt = parseInt(threshold);
+                const data = imageData.data;
+                
+                for (let y = 0; y < height; y++) {
+                    const row = [];
+                    for (let x = 0; x < width; x++) {
+                        const index = (y * width + x) * 4;
+                        var matrixThreshold = 0;
+                        if (weight != 0) {
+                            const matrixX = x % matrixSize;
+                            const matrixY = y % matrixSize;
+                            const matrixValue = matrix[matrixY][matrixX];
+                            //matrixThreshold += ((matrixValue + 0.5) / (matrixSize * matrixSize)) * 255 * weight - 1.5 * matrixSize * matrixSize;
+                            matrixThreshold += ((matrixValue + 0.5) / (matrixSize * matrixSize)) * 255 * weight;
+                        }
+                        matrixThreshold += thresholdInt;
+                        if (isColored) {
+                            const pixel = [];
+                            pixel[0] = (data[index] > (matrixThreshold / 2) ? 255 : 0);
+                            pixel[1] = (data[index + 1] > (matrixThreshold / 2) ? 255 : 0);
+                            pixel[2] = (data[index + 2] > (matrixThreshold / 2) ? 255 : 0);
+                            row.push(pixel);
+                        } else {
+                            const gray = Math.round(
+                                0.299 * data[index] + 
+                                0.587 * data[index + 1] + 
+                                0.114 * data[index + 2]
+                            );
+                            row.push(gray > (matrixThreshold / 2) ? 255 : 0);
+                        }
+                    }
+                    bitmapData.push(row);
+                }
+                
+                if (isOutput) {
+                    //return bitmapData;
+                    const Uint8Arr = new Uint8Array(width * height / 8 + 8);
+                    Uint8Arr[0] = 0x1d;
+                    Uint8Arr[1] = 0x76;
+                    Uint8Arr[2] = 0x30;
+                    Uint8Arr[3] = 0x00;
+                    Uint8Arr[4] = (width / 8) % 256;
+                    Uint8Arr[5] = (width / 8) / 256;
+                    Uint8Arr[6] = height % 256;
+                    Uint8Arr[7] = height / 256;
+                    for (let y = 0; y < height; y++) {
+                        const row = bitmapData[y];
+                        for (let x = 0; x < width; x+=8) {
+                            //Uint8Arr[(y * width + x)/8] |= ((bitmapData[y][x] == 255) ? 1 : 0) << (7 - (x % 8));
+                            Uint8Arr[(y * width + x)/8 + 8] = (((bitmapData[y][x] == 255) ? 1 : 0) * 128 +
+                                ((bitmapData[y][x+1] == 255) ? 1 : 0) * 64 +
+                                ((bitmapData[y][x+2] == 255) ? 1 : 0) * 32 +
+                                ((bitmapData[y][x+3] == 255) ? 1 : 0) * 16 +
+                                ((bitmapData[y][x+4] == 255) ? 1 : 0) * 8 +
+                                ((bitmapData[y][x+5] == 255) ? 1 : 0) * 4 +
+                                ((bitmapData[y][x+6] == 255) ? 1 : 0) * 2 +
+                                ((bitmapData[y][x+7] == 255) ? 1 : 0) * 1);
+                            Uint8Arr[(y * width + x)/8 + 8] = 255 - Uint8Arr[(y * width + x)/8 + 8];
+                        }
+                    }
+                    const hexDump = Array.from(Uint8Arr, byte =>
+                        byte.toString(16).padStart(2, '0')
+                    ).join(' ');
+                    console.log(hexDump);
+                    const response = fetch('/text',{ //服务端实现
+                    method: 'POST',
+                    body: Uint8Arr,
+                    });
+
+                } else {
+                    displayBitmap(bitmapData, width, height);
+                }
+            }
+
+            /* Bayer矩阵生成 */
+            function generateBayerMatrixRecursive(size) {
+                if (size === 1 || size === 0) {
+                    return [[0]];
+                }
+                const halfSize = size / 2;
+                const subMatrix = generateBayerMatrixRecursive(halfSize);
+                const matrix = Array(size).fill().map(() => Array(size).fill(0)); 
+                for (let y = 0; y < halfSize; y++) {
+                    for (let x = 0; x < halfSize; x++) {
+                        const value = subMatrix[y][x];
+                        matrix[y][x] = 4 * value;
+                        matrix[y][x + halfSize] = 4 * value + 2;
+                        matrix[y + halfSize][x] = 4 * value + 3;
+                        matrix[y + halfSize][x + halfSize] = 4 * value + 1;
+                    }
+                }
+                return matrix;
+            }
+
+            // 显示位图预览
+            function displayBitmap(bitmapData, width, height) {
+                // 显示canvas
+                bitmapCanvas.classList.remove('hidden');
+                bitmapContainer.querySelector('p').classList.add('hidden');
+                
+                // 设置canvas尺寸
+                bitmapCanvas.width = width;
+                bitmapCanvas.height = height;
+                
+                const ctx = bitmapCanvas.getContext('2d');
+                const imageData = ctx.createImageData(width, height);
+                const data = imageData.data;
+                
+                // 将位图数据转换回图像数据
+                for (let y = 0; y < height; y++) {
+                    for (let x = 0; x < width; x++) {
+                        const index = (y * width + x) * 4;
+                        const pixel = bitmapData[y][x];
+                        
+                        if (Array.isArray(pixel)) {
+                            // 彩色像素
+                            data[index] = pixel[0];       // R
+                            data[index + 1] = pixel[1];   // G
+                            data[index + 2] = pixel[2];   // B
+                            data[index + 3] = 255;        // A
+                        } else {
+                            // 灰度/二值/半色调像素
+                            data[index] = pixel;          // R
+                            data[index + 1] = pixel;      // G
+                            data[index + 2] = pixel;      // B
+                            data[index + 3] = 255;        // A
+                        }
+                    }
+                }
+                
+                // 绘制图像
+                ctx.putImageData(imageData, 0, 0);
+            }
+            
+            // 显示位图数据
+            function displayBitmapData(bitmapData) {
+                // 限制数据大小，避免页面卡顿
+                let displayData = bitmapData;
+                const maxSize = 100000; // 最大字符数
+                
+                // 转换为JSON字符串
+                let jsonString = JSON.stringify(displayData, null, 2);
+                
+                // 如果数据太大，截断并添加省略号
+                if (jsonString.length > maxSize) {
+                    jsonString = jsonString.substring(0, maxSize) + '... (数据过大，已截断)';
+                }
+                
+                // 显示数据
+                bitmapData.textContent = jsonString;
+                //bitmapData.classList.remove('hidden');
+                noData.classList.add('hidden');
+                
+                // 添加语法高亮
+                //hljs.highlightElement(bitmapData);
+            }
+            
+            // 添加页面滚动效果
+            window.addEventListener('scroll', function() {
+                const header = document.querySelector('header');
+                if (window.scrollY > 10) {
+                    header.classList.add('py-2', 'shadow-md');
+                    header.classList.remove('py-3', 'shadow-sm');
+                } else {
+                    header.classList.add('py-3', 'shadow-sm');
+                    header.classList.remove('py-2', 'shadow-md');
+                }
+            });
+            
+            // 初始化
+            printBtn.setAttribute('disabled', 'disabled');
+            printBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        });
+
+    </script>
+</body>
+</html>
+    
